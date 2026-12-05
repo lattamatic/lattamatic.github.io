@@ -127,6 +127,9 @@ section{padding:92px 0 0}
 @media(max-width:900px){.case{grid-template-columns:1fr;gap:28px;padding:36px 0 44px}.case:nth-of-type(even) .shot{order:0}.shot{position:static}}
 
 #work .case{padding-bottom:0}
+.case>*,.wcard,.mini{min-width:0}
+.diagram{overflow-wrap:anywhere}
+.diagram .row>*{min-width:0}
 /* small builds */
 .minis{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;border-top:1.5px solid var(--ink);padding-top:36px}
 .mini{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
@@ -264,10 +267,60 @@ footer{font-size:13px;color:color-mix(in srgb,var(--paper) 50%,transparent);marg
       <p>Each one started as a real problem at home or at work and went through a small product process: who it is for, what success looks like, what it deliberately leaves out. I build with AI coding assistants and review every change like a tech lead.</p>
     </div>
 
+    <!-- Grocery bot -->
+    <article class="case">
+      <div>
+        <div class="num">CASE 01 · MULTI-AGENT · OBSERVABILITY · LIVE</div>
+        <h3>Grocery Receipt Bot</h3>
+        <p class="one">Send a receipt to a Telegram bot and five AI agents read it, check it, categorise it and log every line in a shared Google Sheet. Rebuilt from one bot into an agent team, one agent at a time, while it stayed in daily use.</p>
+        <dl>
+          <div><dt>Problem</dt><dd>My household wanted grocery spend at item level, and nobody wants to type receipts. A no-code workflow proved the habit, then its trial ended. Version 1 rebuilt it as a single bot with no new subscription, for two users who already live in Telegram.</dd></div>
+          <div><dt>What version 1 taught me</dt><dd>A hand review of all 62 saved items found 8 bad rows: one receipt sent twice and two stray lines on another. The bot had warned, but only after saving. <b>A warning is not a fix</b>, so the design changed from "save, then warn" to "check, then ask".</dd></div>
+          <div><dt>Why rebuild as agents</dt><dd>Two reasons, and I was explicit that both counted. Every failure had a different cause (misreading, totals that don't add up, duplicates, wrong categories, an unavailable model), and in one bot they were tangled in one function. Giving each concern an agent made each one testable, traceable and improvable on its own. And I wanted to learn how agents hand work to each other on a product I use every week, not a demo.</dd></div>
+          <div><dt>How I ran the rebuild</dt><dd><ul>
+            <li><b>One agent per pull request, while the bot stayed live,</b> the way a product with users changes. Each was reviewed, merged and tested live by me before the next.</li>
+            <li><b>Trace before changing.</b> The first PR changed nothing users could see; it added tracing and scores so later decisions had a baseline.</li>
+            <li><b>A fixed graph, not a supervisor agent.</b> The order of work is known, so the simpler, testable design won. The supervisor pattern is kept for cases where the order really varies.</li>
+          </ul></dd></div>
+          <div><dt>Decisions that shaped it</dt><dd><ul>
+            <li><b>The Auditor uses a different model family</b> from the Reader, because a model checking its own family tends to agree with its own mistakes. The cost: a second provider and rate limit.</li>
+            <li><b>Save automatically with a 24-hour Undo</b> instead of asking every time, and measure how often Undo is used.</li>
+            <li><b>Show live steps while agents work.</b> Users of AI products should see what is happening, and message edits cost no model calls.</li>
+            <li><b>When the model is down, say so once</b>, retry quietly for 24 hours and reply to the original photo.</li>
+          </ul></dd></div>
+          <div><dt>The failure that taught me most</dt><dd>In a live test the Auditor's model said a price read as 0.34 "is 0.74". The Reader had it right, and changed it on the re-read. The safety net held, since a re-read that doesn't fix the total is never saved, but the hint made the result worse. I made it a product rule, <b>"point, don't answer"</b>: the Auditor may say which lines to look at but never what the value is, enforced in code as well as the prompt. Rerun on the same receipt, the correct value held 3 times out of 3, and the case the hint was built for was still fixed 3 times out of 3.</dd></div>
+          <div><dt>How I measure it</dt><dd>Every receipt is one trace with a step per agent, model call and spreadsheet call. Targets: under 10% of receipts need the user, over half of re-reads fix the total, under 5% of auto-saves are undone, under 1% of captures fail after retries, and no new monthly spend. One finding already: on a typical receipt the model was less than half the wait; downloads and spreadsheet calls took the rest.</dd></div>
+          <div><dt>Honest limits and next steps</dt><dd>There is no labelled test set yet, so accuracy claims rest on a handful of receipts. That set is the next step, followed by corrections by reply in Telegram and a monthly summary message.</dd></div>
+        </dl>
+        <div class="stack"><span class="tag">LangGraph</span><span class="tag">Langfuse tracing</span><span class="tag">Gemini vision</span><span class="tag">Qwen on Groq</span><span class="tag">Python</span><span class="tag">Google Sheets</span><span class="tag">Railway</span></div>
+        <div class="links"><a href="https://github.com/lattamatic/grocery-receipt-bot/blob/main/docs/PRODUCT.md" target="_blank" rel="noopener">Full product case study ↗</a><a href="https://github.com/lattamatic/grocery-receipt-bot/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture ↗</a><a href="https://github.com/lattamatic/grocery-receipt-bot/pulls?q=is%3Apr" target="_blank" rel="noopener">The 15 pull requests ↗</a></div>
+      </div>
+      <div class="shot">
+        <figure>
+          <div class="diagram">
+            <div class="note" style="margin-top:0">photo or PDF e-receipt, from Telegram</div>
+            <div class="row"><span class="box">Concierge</span><span class="arrow">live steps · questions · Undo · retries</span></div>
+            <div class="note">&nbsp;</div>
+            <div class="row"><span class="box hot">Reader</span><span class="arrow">→</span><span class="box">Auditor</span></div>
+            <div class="note">↺ one re-read if the total is off · points at lines, never supplies values</div>
+            <div class="row"><span class="arrow">→</span><span class="box">Categoriser</span><span class="arrow">learns from corrections in the sheet</span></div>
+            <div class="note">&nbsp;</div>
+            <div class="row"><span class="arrow">→</span><span class="box">Bookkeeper</span><span class="arrow">the only writer · duplicate check</span></div>
+            <div class="note">&nbsp;</div>
+            <div class="row"><span class="box">shared Google Sheet</span></div>
+            <div class="note" style="margin-top:22px">targets on every traced receipt</div>
+            <div class="row"><span class="box">needs the user &lt; 10%</span><span class="box">re-read fixes &gt; 50%</span></div>
+            <div class="row" style="margin-top:8px"><span class="box">Undo used &lt; 5%</span><span class="box">fails after retries &lt; 1%</span></div>
+          </div>
+          <figcaption>Each kind of mistake now has one agent that owns it</figcaption>
+        </figure>
+      </div>
+    </article>
+
     <!-- Ville Idéale -->
     <article class="case">
       <div>
-        <div class="num">CASE 01 · DATA PRODUCT · OPEN BETA</div>
+        <div class="num">CASE 02 · DATA PRODUCT · OPEN BETA</div>
         <h3>Ville Idéale</h3>
         <p class="one">A comparison engine for choosing where to live in Île-de-France: all 1,265 communes, down to neighbourhood level, on official open data.</p>
         <dl>
@@ -293,7 +346,7 @@ footer{font-size:13px;color:color-mix(in srgb,var(--paper) 50%,transparent);marg
     <!-- French verb bot -->
     <article class="case">
       <div>
-        <div class="num">CASE 02 · LLM AGENT · EVALS</div>
+        <div class="num">CASE 03 · LLM AGENT · EVALS</div>
         <h3>French Verb Tutor</h3>
         <p class="one">A Telegram tutor that drills French conjugation across 8 tenses, decides what to practise next, and is checked by an eval suite before I trust its grading.</p>
         <dl>
@@ -322,43 +375,6 @@ footer{font-size:13px;color:color-mix(in srgb,var(--paper) 50%,transparent);marg
             <div class="evalgrid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <figcaption>Agent loop and the eval set that guards the grader</figcaption>
-        </figure>
-      </div>
-    </article>
-
-    <!-- Grocery bot -->
-    <article class="case">
-      <div>
-        <div class="num">CASE 03 · VISION AI · AUTOMATION</div>
-        <h3>Grocery Receipt Bot</h3>
-        <p class="one">Photograph a receipt in Telegram and every line item lands in a shared Google Sheet. A rebuild of a no-code workflow, with no new subscription.</p>
-        <dl>
-          <div><dt>Problem</dt><dd>My household tracked grocery spend through a no-code automation. It proved the habit, then its trial ended. The job was to keep the exact same behaviour for two users at zero added cost, without losing the data already collected.</dd></div>
-          <div><dt>Decisions that shaped it</dt><dd><ul>
-            <li><b>Prototype first, build second.</b> The no-code version validated the habit before any code was written.</li>
-            <li><b>Keep the existing sheet layout</b> so history stays continuous. The bot only appends and never overwrites.</li>
-            <li><b>"Null, don't guess."</b> The prompt tells the model to leave unreadable fields empty. A blank cell is recoverable, a confident wrong price is not.</li>
-            <li><b>Model fallback chain.</b> Free-tier capacity was unreliable on the larger model, so requests try a lighter model first and fall back in order.</li>
-            <li><b>Designed failure states.</b> "Couldn't read it", "no items found" and "parsed but couldn't save" are three different messages, because the user's next step differs.</li>
-          </ul></dd></div>
-          <div><dt>What it leaves out</dt><dd>No database, no dashboard, no accounts. The spreadsheet is the product surface people already use. Access is an allowlist with an admin alert on unknown senders.</dd></div>
-          <div><dt>Where it stands</dt><dd>In daily use on French receipts in euros. Changes arrive as pull requests that I review before merge.</dd></div>
-        </dl>
-        <div class="stack"><span class="tag">Python</span><span class="tag">Gemini vision</span><span class="tag">Structured JSON output</span><span class="tag">Google Sheets</span><span class="tag">Railway</span></div>
-        <div class="links"><a href="https://github.com/lattamatic/grocery-receipt-bot" target="_blank" rel="noopener">Code and architecture notes ↗</a></div>
-      </div>
-      <div class="shot">
-        <figure>
-          <div class="diagram">
-            <div class="row"><span class="box">receipt photo</span><span class="arrow">→</span><span class="box">Telegram bot</span></div>
-            <div class="note">allowlisted chats only</div>
-            <div class="row"><span class="box hot">vision model</span><span class="arrow">→</span><span class="box">structured JSON</span></div>
-            <div class="note">light model first, fallback in order · null for unreadable fields</div>
-            <div class="row"><span class="box">append rows</span><span class="arrow">→</span><span class="box">shared Google Sheet</span></div>
-            <div class="note">one row per line item · never overwrite</div>
-            <div class="row"><span class="box">confirmation summary</span><span class="arrow">or</span><span class="box">a specific, recoverable error</span></div>
-          </div>
-          <figcaption>A stateless pipeline: the sheet is the only storage</figcaption>
         </figure>
       </div>
     </article>
